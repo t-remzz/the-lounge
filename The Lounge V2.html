@@ -1,0 +1,354 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>The Lounge</title>
+<style>
+body{margin:0;background:#12141f;color:#fff;font-family:sans-serif;padding-bottom:70px}
+header{background:#1a1d2e;padding:12px;display:flex;justify-content:space-between}
+header b{font-size:20px}
+header span{color:#ffcc00}
+.room{display:flex;align-items:center;padding:14px 12px;border-bottom:1px solid #222;cursor:pointer}
+.flag{font-size:32px;width:52px;height:52px;background:#222;border-radius:50%;display:flex;align-items:center;justify-content:center}
+.info{flex:1;margin-left:12px}
+.info b{font-size:18px}
+.info div{color:#aaa}
+.join{text-align:right;color:#aaa}
+nav{position:fixed;bottom:0;left:0;right:0;background:#1a1d2e;display:flex;z-index:60}
+nav button{flex:1;background:none;border:0;color:#aaa;padding:14px}
+nav button.on{color:#fff}
+button{cursor:pointer}
+.tab{display:none}
+.tab.on{display:block}
+input{padding:12px;border-radius:10px;border:0;width:68%;margin:10px}
+.card{background:#1a1d2e;margin:10px;padding:12px;border-radius:12px}
+.msgRow{padding:6px 4px}
+.bubble{display:inline-block;max-width:85%;background:#1e2238;padding:10px 12px;border-radius:14px}
+.mine .bubble{background:#7c5cff}
+.mine{text-align:left}
+.sys{text-align:center}
+.sys span{background:#2a2e45;color:#ffcc00;padding:6px 12px;border-radius:20px;font-size:13px;display:inline-block}
+.replyCard{background:rgba(255,255,255,.12);border-left:3px solid #ffcc00;padding:6px 8px;border-radius:8px;font-size:13px;margin-bottom:6px}
+.reaction{font-size:14px;background:#1a1d2e;border-radius:12px;padding:2px 6px;display:inline-block;margin-top:4px}
+.overlay{position:fixed;inset:0;background:rgba(0,0,0,.55);display:none;z-index:90;align-items:flex-end;justify-content:center}
+.overlay.open{display:flex}
+.sheet{background:#1a1d2e;width:100%;max-width:520px;border-radius:20px 20px 0 0;padding:16px}
+.sheet button{width:100%;padding:13px;border-radius:10px;border:0;margin-bottom:7px;background:#2a2e45;color:#fff;text-align:left}
+.sheet button.danger{background:#e11d48}
+.sheet button.cancel{background:#333;text-align:center}
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.6);display:none;z-index:100;align-items:center;justify-content:center;padding:16px}
+.modal.open{display:flex}
+.box{background:#1e2238;width:100%;max-width:420px;border-radius:18px;padding:18px}
+.box textarea{width:100%;background:#12141f;color:#fff;border:1px solid #333;border-radius:10px;padding:10px}
+.box button{padding:12px;border-radius:10px;border:0;background:#7c5cff;color:#fff;margin-right:6px}
+.box button.ghost{background:#333}
+#toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:#fff;color:#000;padding:10px 16px;border-radius:20px;display:none;z-index:200;font-weight:600}
+.vnbar{display:none;background:#1a1d2e;margin:0 10px;padding:10px;border-radius:14px;align-items:center;gap:8px}
+.vnbar.show{display:flex}
+.chip{background:#2a2e45;border:0;color:#fff;padding:8px 10px;border-radius:20px}
+</style>
+</head>
+<body>
+<header><b>🛋️ The Lounge</b><span>mavis</span><span>⚙️</span></header>
+<div id="roomsTab" class="tab on"><div id="roomList"></div><div style="padding:10px;color:#aaa">Tip: Press a room to join. Joined rooms appear under Chats.</div></div>
+<div id="chatsTab" class="tab"><h3 style="padding:0 12px">Chats</h3><div id="chatList"></div><div id="noChats" style="text-align:center;color:#aaa;padding:20px">No chats yet. Join a room.</div></div>
+<div id="friendsTab" class="tab"><h3 style="padding:0 12px">Friends</h3><div id="friendList"></div>
+<input id="friendName" placeholder="Friend name"><button onclick="addFriend()" style="background:#e11d48;color:#fff;border:0;padding:12px;border-radius:10px">+ Add</button></div><div id="chatTab" class="tab">
+<div style="background:#1a1d2e;padding:12px;display:flex;align-items:center;gap:10px">
+<button onclick="showTab('roomsTab')" style="background:none;border:0;color:#fff;font-size:20px">←</button>
+<div id="chatAvatar" style="width:42px;height:42px;background:#222;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:22px">🇬🇭</div>
+<div style="flex:1"><b id="chatTitle">Chat</b><div style="color:#2ecc71;font-size:12px">● Online</div></div>
+<button onclick="showMembers()" style="background:#1a1d2e;color:#fff;border:0;padding:8px 12px;border-radius:10px">👥 Members</button>
+<button onclick="toggleRoomMenu()" style="background:#1a1d2e;color:#fff;border:0;padding:8px 12px;border-radius:10px;font-size:20px">⋮</button>
+</div>
+<div id="membersPanel" style="display:none;background:#1a1d2e;margin:10px;padding:14px;border-radius:14px">
+<b id="membersTitle">Members</b><br><br><div id="membersList"></div>
+<button onclick="el('membersPanel').style.display='none'" style="width:100%;padding:10px;border-radius:10px;border:0;margin-top:10px">Close ✕</button>
+</div>
+<div id="roomMenu" style="display:none;position:fixed;right:10px;top:60px;background:#1a1d2e;border-radius:16px;padding:14px;z-index:99;width:220px">
+<b id="roomMenuTitle">Room Menu</b><br><br>
+<button onclick="muteRoom()" style="width:100%;padding:12px;border-radius:10px;border:0;margin-bottom:6px">🔇 Mute / Unmute</button>
+<button onclick="leaveRoom()" style="width:100%;padding:12px;border-radius:10px;border:0;background:#e11d48;color:#fff">🚪 Leave Room</button>
+<button onclick="el('roomMenu').style.display='none'" style="width:100%;padding:12px;border-radius:10px;border:0;margin-top:6px">Cancel</button>
+</div>
+<div style="text-align:center;color:#ffcc00;padding:10px" id="joinMsg">Welcome</div>
+<div id="msgs" style="height:calc(100vh - 340px);min-height:360px;overflow:auto;padding:0 12px"></div>
+<div id="replyPreview" style="display:none;background:#1a1d2e;margin:0 10px;padding:8px 10px;border-radius:10px;border-left:3px solid #ffcc00;font-size:13px">
+<b id="replyPreviewName" style="color:#ffcc00"></b><span id="replyPreviewText"></span>
+<button onclick="cancelReply()" style="float:right;background:none;border:0;color:#fff">✕</button>
+</div><div id="emojiPanel" style="display:none;background:#1a1d2e;margin:0 10px;padding:10px;border-radius:14px;font-size:26px;line-height:2">
+<span onclick="addEmoji('😂')">😂</span> <span onclick="addEmoji('❤️')">❤️</span> <span onclick="addEmoji('😍')">😍</span> <span onclick="addEmoji('🔥')">🔥</span> <span onclick="addEmoji('👋')">👋</span> <span onclick="addEmoji('🥰')">🥰</span> <span onclick="addEmoji('😭')">😭</span> <span onclick="addEmoji('👏')">👏</span> <span onclick="addEmoji('😀')">😀</span> <span onclick="addEmoji('😃')">😃</span> <span onclick="addEmoji('😄')">😄</span> <span onclick="addEmoji('😁')">😁</span> <span onclick="addEmoji('😆')">😆</span> <span onclick="addEmoji('😅')">😅</span> <span onclick="addEmoji('🤣')">🤣</span> <span onclick="addEmoji('😊')">😊</span> <span onclick="addEmoji('😇')">😇</span> <span onclick="addEmoji('🙂')">🙂</span> <span onclick="addEmoji('🙃')">🙃</span> <span onclick="addEmoji('😉')">😉</span> <span onclick="addEmoji('😌')">😌</span> <span onclick="addEmoji('😘')">😘</span> <span onclick="addEmoji('😗')">😗</span> <span onclick="addEmoji('😙')">😙</span> <span onclick="addEmoji('😚')">😚</span> <span onclick="addEmoji('😋')">😋</span> <span onclick="addEmoji('😛')">😛</span> <span onclick="addEmoji('😝')">😝</span> <span onclick="addEmoji('😜')">😜</span> <span onclick="addEmoji('🤪')">🤪</span> <span onclick="addEmoji('🤨')">🤨</span> <span onclick="addEmoji('🧐')">🧐</span> <span onclick="addEmoji('🤓')">🤓</span> <span onclick="addEmoji('😎')">😎</span> <span onclick="addEmoji('🤩')">🤩</span> <span onclick="addEmoji('🥳')">🥳</span> <span onclick="addEmoji('😏')">😏</span> <span onclick="addEmoji('😒')">😒</span> <span onclick="addEmoji('😞')">😞</span> <span onclick="addEmoji('😔')">😔</span> <span onclick="addEmoji('😟')">😟</span> <span onclick="addEmoji('😕')">😕</span> <span onclick="addEmoji('🙁')">🙁</span> <span onclick="addEmoji('😣')">😣</span> <span onclick="addEmoji('😖')">😖</span> <span onclick="addEmoji('😫')">😫</span> <span onclick="addEmoji('😩')">😩</span> <span onclick="addEmoji('🥺')">🥺</span> <span onclick="addEmoji('😢')">😢</span> <span onclick="addEmoji('😤')">😤</span> <span onclick="addEmoji('😡')">😡</span> <span onclick="addEmoji('😠')">😠</span> <span onclick="addEmoji('🤯')">🤯</span> <span onclick="addEmoji('😳')">😳</span> <span onclick="addEmoji('🥵')">🥵</span> <span onclick="addEmoji('🥶')">🥶</span> <span onclick="addEmoji('😱')">😱</span> <span onclick="addEmoji('😨')">😨</span> <span onclick="addEmoji('😰')">😰</span> <span onclick="addEmoji('😥')">😥</span> <span onclick="addEmoji('😓')">😓</span> <span onclick="addEmoji('🤗')">🤗</span> <span onclick="addEmoji('🤔')">🤔</span> <span onclick="addEmoji('🤭')">🤭</span> <span onclick="addEmoji('🤫')">🤫</span> <span onclick="addEmoji('🤥')">🤥</span> <span onclick="addEmoji('😶')">😶</span> <span onclick="addEmoji('😐')">😐</span> <span onclick="addEmoji('🙄')">🙄</span> <span onclick="addEmoji('😬')">😬</span> <span onclick="addEmoji('😴')">😴</span> <span onclick="addEmoji('🤢')">🤢</span> <span onclick="addEmoji('🤮')">🤮</span> <span onclick="addEmoji('🤧')">🤧</span> <span onclick="addEmoji('😷')">😷</span> <span onclick="addEmoji('🤒')">🤒</span> <span onclick="addEmoji('🤕')">🤕</span> <span onclick="addEmoji('🤑')">🤑</span> <span onclick="addEmoji('😈')">😈</span> <span onclick="addEmoji('👿')">👿</span> <span onclick="addEmoji('💀')">💀</span> <span onclick="addEmoji('👻')">👻</span> <span onclick="addEmoji('👽')">👽</span> <span onclick="addEmoji('🤖')">🤖</span> <span onclick="addEmoji('💩')">💩</span> <span onclick="addEmoji('🙈')">🙈</span> <span onclick="addEmoji('🙉')">🙉</span> <span onclick="addEmoji('🙊')">🙊</span> <span onclick="addEmoji('💔')">💔</span> <span onclick="addEmoji('💕')">💕</span> <span onclick="addEmoji('💞')">💞</span> <span onclick="addEmoji('💓')">💗</span> <span onclick="addEmoji('💖')">💖</span> <span onclick="addEmoji('💘')">💘</span> <span onclick="addEmoji('✨')">✨</span> <span onclick="addEmoji('⭐')">⭐</span> <span onclick="addEmoji('🌟')">🌟</span> <span onclick="addEmoji('💥')">💥</span> <span onclick="addEmoji('🎉')">🎉</span> <span onclick="addEmoji('🎊')">🎊</span> <span onclick="addEmoji('🎁')">🎁</span> <span onclick="addEmoji('🎈')">🎈</span> <span onclick="addEmoji('👍')">👍</span> <span onclick="addEmoji('👎')">👎</span> <span onclick="addEmoji('✊')">✊</span> <span onclick="addEmoji('👊')">👊</span> <span onclick="addEmoji('🙌')">🙌</span>
+</div>
+<div id="vnBar" class="vnbar">
+<span style="color:#e11d48">●</span><span id="vnTime">00:00</span><span style="flex:1;color:#ffcc00">▂▅▃▅▂▇▂▅</span>
+<button class="chip" onclick="togglePauseVN()" id="pauseBtn">⏸️ Pause</button>
+<button class="chip" onclick="deleteVN()">🗑️</button>
+<button class="chip" onclick="sendVN()" style="background:#7c5cff">➤ Send</button>
+</div>
+<div style="display:flex;gap:6px;padding:10px;align-items:center;position:fixed;bottom:52px;left:0;right:0;background:#12141f;z-index:50">
+<button onclick="toggleEmoji()" style="background:#1a1d2e;color:#fff;border:0;padding:10px;border-radius:50%">😀</button>
+<button onclick="el('imgInput').click()" style="background:#1a1d2e;color:#fff;border:0;padding:10px;border-radius:50%">📷</button>
+<input type="file" id="imgInput" accept="image/*" style="display:none" onchange="sendImage(this)">
+<button onclick="startVN()" style="background:#1a1d2e;color:#fff;border:0;padding:10px;border-radius:50%">🎤</button>
+<input id="msgInput" placeholder="Type message..." style="flex:1;margin:0">
+<button onclick="sendMsg()" style="background:#7c5cff;color:#fff;border:0;padding:12px;border-radius:20px">Send ➤</button>
+</div>
+</div><div id="msgOverlay" class="overlay" onclick="if(event.target===this)closeMenu()">
+<div class="sheet">
+<b>Message Options</b><br><br>
+<button onclick="openReact()">❤️ React — </button>
+<button onclick="copyMsg()">📋 Copy</button>
+<button onclick="replyMsg()">↩ Reply</button>
+<button onclick="openEdit()">✏️ Edit (within 10 mins)</button>
+<button class="danger" onclick="doDeleteEveryone()">🗑️ Delete for Everyone</button>
+<button onclick="doDeleteMe()">🗑️ Delete for Me</button>
+<button class="cancel" onclick="closeMenu()">Cancel</button>
+</div>
+</div>
+<div id="reactOverlay" class="overlay" onclick="if(event.target===this)closeReact()">
+<div class="sheet"><b>React — Choose Emoji</b>
+<div id="reactGrid" style="font-size:30px;line-height:2;margin-top:10px"></div>
+<button class="cancel" onclick="closeReact()">Cancel</button>
+</div>
+</div>
+<div id="editModal" class="modal" onclick="if(event.target===this)closeEdit()">
+<div class="box"><b>Edit Message</b><p style="color:#aaa;font-size:13px">Only within 10 mins.</p>
+<textarea id="editInput" rows="3"></textarea><br>
+<button onclick="saveEdit()">Save Edit</button>
+<button class="ghost" onclick="closeEdit()">Cancel</button>
+</div>
+</div>
+<div id="joinModal" class="modal">
+<div class="box" style="text-align:center">
+<div id="joinFlag" style="font-size:48px">🇬🇭</div>
+<h3 id="joinTitle">Join Room?</h3>
+<p style="color:#aaa">You will be added to Chats. Old messages will NOT show — only new ones after you join.</p>
+<button onclick="confirmJoin()">✅ Join Room</button>
+<button class="ghost" onclick="closeJoin()">Cancel</button>
+</div>
+</div>
+<div id="leaveModal" class="modal">
+<div class="box" style="text-align:center">
+<h3>Leave this room?</h3>
+<p style="color:#aaa">All messages in this room will be cleared. It will be removed from Chats.</p>
+<button onclick="confirmLeave()" style="background:#e11d48">🚪 Leave Room</button>
+<button class="ghost" onclick="closeLeave()">Cancel</button>
+</div>
+</div>
+<div id="toast"></div>
+<nav>
+<button class="on" onclick="showTab('roomsTab')">🏠 Home</button>
+<button onclick="showTab('chatsTab')">💬 Chats</button>
+<button onclick="showTab('friendsTab')">👥 Friends</button>
+</nav>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+const sb = window.supabase.createClient("https://arvgziznzkgapgwdttag.supabase.co", "sb_publishable_2ZlyTLW3cKSKmzYH__c-tQ_aWCGan2p");
+let rooms = [
+{flag:'🇬🇭',name:'Ghana Room',desc:'Welcome to Ghana Room',count:15},
+{flag:'🇿🇦',name:'South Africa',desc:'Welcome to South Africa Room',count:22},
+{flag:'🇳🇬',name:'Nigeria',desc:'Welcome to Nigeria Room',count:40},
+{flag:'🇺🇬',name:'Uganda',desc:'Welcome to Uganda Room',count:9},
+{flag:'🇰🇪',name:'Kenya',desc:'Welcome to Kenya Room',count:18},
+{flag:'🌍',name:'English International',desc:'Welcome to English International Room',count:55},
+{flag:'🇫🇷',name:'French International',desc:'Bienvenue - French International Room',count:31},
+{flag:'🇪🇸',name:'Spanish International',desc:'Bienvenido - Spanish International Room',count:27}
+];
+let friends = JSON.parse(localStorage.getItem('friends')||'["Tee"]');
+let joined = JSON.parse(localStorage.getItem('joinedRooms')||'[]');
+let deletedMe = JSON.parse(localStorage.getItem('deletedMe')||'[]');
+let reactions = JSON.parse(localStorage.getItem('reactions')||'{}');
+let msgs = [];
+let curFriend = 'Ghana Room';
+let pendingJoin = '';
+let selIdx = -1;
+let selId = null;
+let selMsg = null;
+let replyTo = null;
+let mutedRooms = [];
+let recorder = null;
+let audioChunks = [];
+let isRecording = false;
+let isPaused = false;
+let vnTimer = null;
+let vnSecs = 0;
+let vnStream = null;
+let pressTimer = null;
+// EPHEMERAL: only messages after YOU joined this room
+let joinedAtMap = JSON.parse(localStorage.getItem('joinedAtMap')||'{}');
+let joinedAt = 0;
+function getJoinedAt(room){ return joinedAtMap[room] || 0; }
+function setJoinedAt(room, t){ joinedAtMap[room]=t; localStorage.setItem('joinedAtMap', JSON.stringify(joinedAtMap)); joinedAt=t; }
+function el(id){return document.getElementById(id)}
+function toast(t){ let x = el('toast'); x.innerText=t; x.style.display='block'; setTimeout(()=>{x.style.display='none'},2200) }
+function esc(s){return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')}
+function flagFor(name){ let r=rooms.find(x=>x.name===name); return r?r.flag:'💬' }
+function showTab(t){ document.querySelectorAll('.tab').forEach(x=>x.classList.remove('on')); el(t).classList.add('on'); render() }async function loadMsgs(){
+let res = await sb.from('messages').select('*').order('id',{ascending:true}).limit(500);
+let data = res.data || [];
+msgs = data.map(r=>{
+let reply=null; let txt=r.text||'';
+if(txt.startsWith('__REPLY__')){ let parts=txt.replace('__REPLY__','').split('||MSG||'); try{reply=JSON.parse(parts[0])}catch(e){} txt=parts[1]||txt; }
+return {id:r.id,from:r.sender,to:r.room,text:txt,img:r.img,audio:r.audio,time:new Date(r.created_at).getTime(),sys:r.sender==='System',reply:reply}
+});
+}
+function render(){
+el('roomList').innerHTML = rooms.map(r=>{
+let joinedTxt = joined.includes(r.name) ? ' • <span style="color:#2ecc71">Joined ✓</span>' : '';
+let muteTxt = mutedRooms.includes(r.name) ? ' 🔇 Muted' : '';
+let btnTxt = joined.includes(r.name) ? 'OPEN →' : 'JOIN →';
+return '<div class="room" onclick="openChat(\''+r.name+'\')"><div class="flag">'+r.flag+'</div><div class="info"><b>'+r.name+'</b><div>'+r.desc+muteTxt+joinedTxt+'</div></div><div class="join"><b>'+r.count+'</b><div>'+btnTxt+'</div></div></div>'
+}).join('');
+el('chatList').innerHTML = joined.map(n=>{
+let r = rooms.find(x=>x.name===n) || {flag:flagFor(n),desc:'Chat'};
+return '<div class="room" onclick="openChat(\''+n+'\')"><div class="flag">'+r.flag+'</div><div class="info"><b>'+n+'</b><div>'+r.desc+'</div></div><div class="join">OPEN →</div></div>'
+}).join('');
+el('noChats').style.display = joined.length ? 'none' : 'block';
+el('friendList').innerHTML = friends.map(f=>'<div class="card" onclick="openChat(\''+f+'\')">👤 '+f+'</div>').join('');
+}
+function addFriend(){ let v=el('friendName').value.trim(); if(!v) return; friends.push(v); el('friendName').value=''; localStorage.setItem('friends',JSON.stringify(friends)); render(); toast(v+' added!') }
+function toggleEmoji(){ let p=el('emojiPanel'); p.style.display=p.style.display=='block'?'none':'block'; }
+function addEmoji(e){ el('msgInput').value += e }
+function toggleStickers(){ let p=el('stickerPanel'); if(!p) return; if(p.style.display=='block'){p.style.display='none';return} let s=['😂','🔥','💜','🥰','😭','🎉','👋','😎','🤣','😍','🙏','💃','🇬🇭','🇳🇬','🌍','❤️','😅','🤩','🥳','🐱','🐶','🍕','⚽','🎮','🌹','✨','💥','👑','🤗','🫶','👏','👀','💯']; p.innerHTML=s.map(x=>'<span style="cursor:pointer;padding:4px" onclick="sendSticker(\''+x+'\')">'+x+'</span>').join(''); p.style.display='block'; }
+async function sendSticker(s){ if(el('stickerPanel')) el('stickerPanel').style.display='none'; await sb.from('messages').insert([{room:curFriend,sender:'mavis',text:'STICKER:'+s}]); await openChatDirect(curFriend); }
+async function sendImage(inp){ let f=inp.files[0]; if(!f) return; let reader=new FileReader(); reader.onload=async()=>{ await sb.from('messages').insert([{room:curFriend,sender:'mavis',text:'📷 Image',img:reader.result}]); await openChatDirect(curFriend); }; reader.readAsDataURL(f); inp.value=''; }
+function showMembers(){ let p=el('membersPanel'); let names=['mavis (You)','Tee','Ama','Kwame','Zoe','Kofi']; if(curFriend=='Tee') names=['mavis (You)','Tee']; el('membersTitle').innerText=curFriend+' Members ('+names.length+')'; el('membersList').innerHTML=names.map(n=>'<div style="padding:8px 0;border-bottom:1px solid #222">👤 '+n+' <span style="color:#2ecc71;font-size:12px">● Online</span></div>').join(''); p.style.display=p.style.display=='block'?'none':'block'; }
+function toggleRoomMenu(){ let m=el('roomMenu'); m.style.display=m.style.display=='block'?'none':'block'; el('roomMenuTitle').innerText=curFriend; }
+function muteRoom(){ let i=mutedRooms.indexOf(curFriend); if(i>=0){mutedRooms.splice(i,1); toast(curFriend+' unmuted 🔔')} else{mutedRooms.push(curFriend); toast(curFriend+' muted 🔇')} el('roomMenu').style.display='none'; render(); }
+function leaveRoom(){ el('roomMenu').style.display='none'; el('leaveModal').classList.add('open'); }
+function closeLeave(){ el('leaveModal').classList.remove('open') }
+async function confirmLeave(){
+closeLeave();
+let roomName = curFriend;
+// 1. Delete ALL messages for this room from Supabase - no old messages kept
+try{ await sb.from('messages').delete().eq('room', roomName); }catch(e){}
+// 2. Clear local
+msgs = msgs.filter(m=>m.to!==roomName);
+delete joinedAtMap[roomName];
+localStorage.setItem('joinedAtMap', JSON.stringify(joinedAtMap));
+joinedAt = 0;
+joined = joined.filter(x=>x!==roomName);
+localStorage.setItem('joinedRooms',JSON.stringify(joined));
+if(el('msgs')) el('msgs').innerHTML='';
+toast('You left '+roomName+' - messages cleared 🧹');
+render(); showTab('chatsTab');
+}
+function openJoin(name){ pendingJoin=name; el('joinFlag').innerText=flagFor(name); el('joinTitle').innerText='Join '+name+'?'; el('joinModal').classList.add('open'); }
+function closeJoin(){ el('joinModal').classList.remove('open') }
+// SINGLE confirmJoin - no duplicate
+async function confirmJoin(){
+let name = pendingJoin;
+closeJoin();
+if(!joined.includes(name)){ joined.push(name); localStorage.setItem('joinedRooms',JSON.stringify(joined)); }
+// FRESH JOIN: set joined time to NOW, clear screen - old messages never show
+let now = Date.now();
+setJoinedAt(name, now);
+msgs = [];
+if(el('msgs')) el('msgs').innerHTML='';
+await sb.from('messages').insert([{room:name,sender:'System',text:'mavis joined '+name+' 🎉'}]);
+await openChatDirect(name);
+toast('You joined '+name);
+}
+function bindLongPress(elem,idx){ elem.addEventListener('pointerdown',()=>{ pressTimer=setTimeout(()=>{selectMsg(idx)},550); }); ['pointerup','pointerleave','pointercancel'].forEach(ev=>{ elem.addEventListener(ev,()=>{clearTimeout(pressTimer)}); }); }
+function selectMsg(i){ let list=visibleMsgs(); selIdx=i; selMsg=list.find(x=>String(x.id)===String(i)); selId=selMsg?selMsg.id:null; el('msgOverlay').classList.add('open'); }
+function visibleMsgs(){
+// EPHEMERAL FILTER: only messages after YOU joined, and not deleted for me
+return msgs.filter(x=>x.to==curFriend && !deletedMe.includes(String(x.id)) && x.time >= getJoinedAt(curFriend));
+}
+function closeMenu(){ el('msgOverlay').classList.remove('open') }
+function openReact(){ closeMenu(); let em=['❤️','😂','😍','🔥','👍','👏','😮','😢','😡','🙏','🥰','🤣','😅','😘','💜','🎉','👋','😎','🤩','😭','💯','👀']; el('reactGrid').innerHTML=em.map(e=>'<span style="cursor:pointer;padding:6px" onclick="doReact(\''+e+'\')">'+e+'</span>').join(''); el('reactOverlay').classList.add('open'); }
+function closeReact(){ el('reactOverlay').classList.remove('open') }
+function doReact(e){ if(!selId) return; reactions[String(selId)]=e; localStorage.setItem('reactions',JSON.stringify(reactions)); closeReact(); toast('Reacted '+e); let mm=msgs.find(x=>String(x.id)===String(selId)); if(mm){ mm._react=e; } renderChat(); }
+function copyMsg(){ if(!selMsg) return; let txt=selMsg.text||''; if(navigator.clipboard && navigator.clipboard.writeText){ navigator.clipboard.writeText(txt).then(()=>{toast('Copied ✓')}).catch(()=>{fallbackCopy(txt)}); }else{fallbackCopy(txt)} closeMenu(); }
+function fallbackCopy(t){ let ta=document.createElement('textarea'); ta.value=t; document.body.appendChild(ta); ta.select(); document.execCommand('copy'); ta.remove(); toast('Copied ✓'); }
+function replyMsg(){ if(!selMsg) return; replyTo={from:selMsg.from,text:selMsg.text}; el('replyPreview').style.display='block'; el('replyPreviewName').innerText=replyTo.from; el('replyPreviewText').innerText=' '+replyTo.text; el('msgInput').focus(); closeMenu(); }
+function cancelReply(){ replyTo=null; el('replyPreview').style.display='none'; }function openEdit(){ closeMenu(); let m=selMsg; if(!m) return; if(m.from!=='mavis'){toast('You can only edit your own message');return} if(Date.now()-m.time>600000){toast('Edit only within 10 mins');return} el('editInput').value=m.text||''; el('editModal').classList.add('open'); }
+function closeEdit(){ el('editModal').classList.remove('open') }
+async function saveEdit(){ let nt=el('editInput').value.trim(); if(!nt) return; let mm=msgs.find(x=>String(x.id)===String(selId)); if(mm){ mm.text=nt; } await sb.from('messages').update({text:nt}).eq('id',selId); closeEdit(); toast('Edited ✓'); renderChat(); }
+async function doDeleteEveryone(){ closeMenu(); if(!selMsg) return; if(selMsg.from!=='mavis'){toast('You can only delete your own for everyone');return} if(Date.now()-selMsg.time>600000){toast('Delete for Everyone only within 10 mins');return} await sb.from('messages').update({text:'🚫 This message was deleted',img:null,audio:null}).eq('id',selId); toast('Deleted for Everyone'); await openChatDirect(curFriend); }
+async function doDeleteMe(){ closeMenu(); if(!selId) return; if(!deletedMe.includes(String(selId))){ deletedMe.push(String(selId)); localStorage.setItem('deletedMe',JSON.stringify(deletedMe)); } toast('Deleted for Me'); await openChatDirect(curFriend); }
+async function openChat(name){ if(joined.includes(name)){ await openChatDirect(name); }else{ openJoin(name); } }
+async function openChatDirect(name){
+curFriend=name;
+joinedAt = getJoinedAt(name);
+// If you never set joinedAt (old join), set it to NOW so old messages no show
+if(!joinedAt){ joinedAt=Date.now(); setJoinedAt(name, joinedAt); }
+el('chatTitle').innerText=name;
+el('chatAvatar').innerText=flagFor(name);
+el('joinMsg').innerText='> Welcome to '+name+' - say hello 👋';
+showTab('chatTab');
+await loadMsgs();
+renderChat();
+}
+function renderChat(){
+let list=visibleMsgs();
+let h='';
+for(let i=0;i<list.length;i++){
+let m=list[i];
+if(m.sys){ h+='<div class="msgRow sys"><span>'+esc(m.text)+'</span></div>'; continue; }
+let body='';
+if(m.text && m.text.startsWith('STICKER:')){ body='<div style="font-size:48px">'+esc(m.text.replace('STICKER:',''))+'</div>'; }
+else if(m.img){ body='<br><img src="'+m.img+'" style="width:100%;max-width:220px;border-radius:12px">'; }
+else if(m.audio){ body='<audio controls src="'+m.audio+'" style="width:180px"></audio>'; }
+else{ body=esc(m.text||''); }
+let replyHtml=m.reply?'<div class="replyCard"><b>'+esc(m.reply.from)+'</b>'+esc(m.reply.text)+'</div>':'';
+let reactHtml=reactions[String(m.id)]?'<div class="reaction">'+reactions[String(m.id)]+'</div>':'';
+let mineCls=m.from==='mavis'?'mine':'';
+h+='<div class="msgRow '+mineCls+'"data-idx="'+m.id+'"><b>'+esc(m.from)+':</b> '+body+replyHtml+reactHtml+'</div>';
+}
+el('msgs').innerHTML=h||'<div style="text-align:center;color:#aaa;padding:20px">No messages yet. Only new messages after you joined will show 👇</div>';
+document.querySelectorAll('.msgRow[data-idx]').forEach(elem=>{ bindLongPress(elem, elem.dataset.idx); });
+el('msgs').scrollTop=el('msgs').scrollHeight;
+}
+async function sendMsg(){
+let t=el('msgInput').value.trim(); if(!t) return;
+let sendText=t; let myReply=replyTo;
+if(replyTo){ sendText='__REPLY__'+JSON.stringify(replyTo)+'||MSG||'+t; }
+cancelReply(); el('msgInput').value='';
+// SHOW INSTANTLY - no wait Supabase
+let tmp={id:'tmp'+Date.now(),from:'mavis',to:curFriend,text:t,img:null,audio:null,time:Date.now(),sys:false,reply:myReply};
+msgs.push(tmp); renderChat();
+sb.from('messages').insert([{room:curFriend,sender:'mavis',text:sendText}]);
+}
+function fmt(s){ let mm=Math.floor(s/60); let ss=s%60; return String(mm).padStart(2,'0')+':'+String(ss).padStart(2,'0'); }
+async function startVN(){
+if(isRecording) return;
+try{
+vnStream=await navigator.mediaDevices.getUserMedia({audio:true});
+recorder=new MediaRecorder(vnStream); audioChunks=[];
+recorder.ondataavailable=e=>{audioChunks.push(e.data)};
+recorder.start(); isRecording=true; isPaused=false; vnSecs=0;
+el('vnBar').classList.add('show'); el('vnTime').innerText='00:00'; el('pauseBtn').innerText='⏸️ Pause';
+clearInterval(vnTimer);
+vnTimer=setInterval(()=>{ if(!isPaused){ vnSecs++; el('vnTime').innerText=fmt(vnSecs); } },1000);
+toast('Recording...');
+}catch(e){ toast('Mic no allow — check permission'); }
+}
+function togglePauseVN(){ if(!recorder) return; if(!isPaused){ recorder.pause(); isPaused=true; el('pauseBtn').innerText='▶️ Resume'; toast('Paused'); }else{ recorder.resume(); isPaused=false; el('pauseBtn').innerText='⏸️ Pause'; toast('Resumed'); } }
+function stopVN(){ if(recorder && isRecording){ clearInterval(vnTimer); recorder.stop(); isRecording=false; el('vnBar').classList.remove('show'); if(vnStream) vnStream.getTracks().forEach(tr=>tr.stop()); } }
+function deleteVN(){ if(recorder && isRecording){ recorder.ondataavailable=null; try{recorder.stop()}catch(e){} } clearInterval(vnTimer); isRecording=false; audioChunks=[]; el('vnBar').classList.remove('show'); if(vnStream) vnStream.getTracks().forEach(tr=>tr.stop()); toast('Voice note deleted'); }
+async function sendVN(){
+if(!recorder || !isRecording) return;
+recorder.onstop=async()=>{
+let blob=new Blob(audioChunks,{type:'audio/webm'}); let reader=new FileReader();
+reader.onload=async()=>{ await sb.from('messages').insert([{room:curFriend,sender:'mavis',text:'🎤 Voice Note',audio:reader.result}]); await openChatDirect(curFriend); };
+reader.readAsDataURL(blob);
+};
+stopVN(); toast('Voice note sent');
+}
+render();
+loadMsgs();
+sb.channel('lounge2').on('postgres_changes',{event:'*',schema:'public',table:'messages'},async()=>{
+await loadMsgs();
+if(el('chatTab').classList.contains('on')) renderChat();
+render();
+}).subscribe();
+setInterval(async()=>{
+  await loadMsgs();
+  if(el('chatTab').classList.contains('on')) renderChat();
+  render();
+},2000);
+</script>
+</body>
+</html>
